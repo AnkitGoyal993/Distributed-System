@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package kv;
+
+option go_package = "distributed-kv-store/proto;kv";
+
+// Request for PUT
+message PutRequest {
+  string key = 1;
+  string value = 2;
+}
+
+message PutResponse {
+  bool success = 1;
+}
+
+// Request for GET
+message GetRequest {
+  string key = 1;
+}
+
+message GetResponse {
+  bool found = 1;
+  string value = 2;
+}
+
+// Request for DELETE
+message DeleteRequest {
+  string key = 1;
+}
+
+message DeleteResponse {
+  bool success = 1;
+}
+
+// Database Service
+service KVStore {
+
+  rpc Put(PutRequest) returns (PutResponse);
+
+  rpc Get(GetRequest) returns (GetResponse);
+
+  rpc Delete(DeleteRequest) returns (DeleteResponse);
+
+}
