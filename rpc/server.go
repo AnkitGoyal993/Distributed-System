@@ -2,21 +2,33 @@ package rpc
 
 import (
 	"context"
+	"log"
 
 	kv "distributed-kv-store/proto"
 
+	"distributed-kv-store/internal/raft"
 	"distributed-kv-store/internal/storage"
 )
 
 type KVServer struct {
 	kv.UnimplementedKVStoreServer
 
-	store *storage.Store
+	store  *storage.Store
+	nodeID string
+
+	state *raft.State
 }
 
-func NewKVServer(store *storage.Store) *KVServer {
+func NewKVServer(
+	store *storage.Store,
+	nodeID string,
+	state *raft.State,
+) *KVServer {
+
 	return &KVServer{
-		store: store,
+		store:  store,
+		nodeID: nodeID,
+		state:  state,
 	}
 }
 
@@ -48,5 +60,56 @@ func (s *KVServer) Delete(ctx context.Context, req *kv.DeleteRequest) (*kv.Delet
 
 	return &kv.DeleteResponse{
 		Success: true,
+	}, nil
+}
+
+// PING
+
+func (s *KVServer) Ping(
+	ctx context.Context,
+	req *kv.PingRequest,
+) (*kv.PingResponse, error) {
+
+	return &kv.PingResponse{
+		NodeId:  s.nodeID,
+		Message: "PONG",
+	}, nil
+}
+
+func (s *KVServer) RequestVote(
+	ctx context.Context,
+	req *kv.RequestVoteRequest,
+) (*kv.RequestVoteResponse, error) {
+
+	currentTerm := s.state.GetCurrentTerm()
+
+	if int(req.Term) < currentTerm {
+		return &kv.RequestVoteResponse{
+			Term:        int32(currentTerm),
+			VoteGranted: false,
+		}, nil
+	}
+
+	if s.state.GetVotedFor() != "" &&
+		s.state.GetVotedFor() != req.CandidateId {
+
+		return &kv.RequestVoteResponse{
+			Term:        int32(currentTerm),
+			VoteGranted: false,
+		}, nil
+	}
+
+	s.state.SetCurrentTerm(int(req.Term))
+	s.state.VoteFor(req.CandidateId)
+
+	log.Printf(
+		"Voted for %s in term %d",
+		req.CandidateId,
+		req.Term,
+	)
+
+	return &kv.RequestVoteResponse{
+		Term:        req.Term,
+		VoteGranted: true,
 	}, nil
 }

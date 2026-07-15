@@ -1,3 +1,5 @@
 PUT name ankit
 PUT age 18
 DELETE name
+PUT name kailash
+PUT birth 7
