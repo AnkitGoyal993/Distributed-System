@@ -59,6 +59,15 @@ message RequestVoteResponse {
   bool vote_granted = 2;
 }
 
+message AppendEntriesRequest {
+  int32 term = 1;
+  string leader_id = 2;
+}
+
+message AppendEntriesResponse {
+  int32 term = 1;
+  bool success = 2;
+} 
 service KVStore {
 
   rpc Put(PutRequest) returns (PutResponse);
@@ -71,4 +80,6 @@ service KVStore {
 
   rpc RequestVote(RequestVoteRequest)
       returns (RequestVoteResponse);
+  rpc AppendEntries(AppendEntriesRequest)
+      returns (AppendEntriesResponse);
 }

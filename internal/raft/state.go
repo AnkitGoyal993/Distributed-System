@@ -14,6 +14,17 @@ type State struct {
 	LastHeartbeat time.Time
 }
 
+func (s *State) ElectionTimedOut(timeout time.Duration) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	if s.Role == Leader {
+		return false
+	}
+
+	return time.Since(s.LastHeartbeat) >= timeout
+}
+
 func NewState() *State {
 	return &State{
 		Role:          Follower,
@@ -64,4 +75,19 @@ func (s *State) VoteFor(candidate string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.VotedFor = candidate
+}
+
+func (s *State) IncrementTerm() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.CurrentTerm++
+	return s.CurrentTerm
+}
+
+func (s *State) ResetHeartbeat() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.LastHeartbeat = time.Now()
 }

@@ -101,6 +101,7 @@ func (s *KVServer) RequestVote(
 
 	s.state.SetCurrentTerm(int(req.Term))
 	s.state.VoteFor(req.CandidateId)
+	s.state.ResetHeartbeat()
 
 	log.Printf(
 		"Voted for %s in term %d",
@@ -111,5 +112,23 @@ func (s *KVServer) RequestVote(
 	return &kv.RequestVoteResponse{
 		Term:        req.Term,
 		VoteGranted: true,
+	}, nil
+}
+
+func (s *KVServer) AppendEntries(
+	ctx context.Context,
+	req *kv.AppendEntriesRequest,
+) (*kv.AppendEntriesResponse, error) {
+
+	if int(req.Term) >= s.state.GetCurrentTerm() {
+
+		s.state.SetCurrentTerm(int(req.Term))
+		s.state.SetRole(raft.Follower)
+		s.state.ResetHeartbeat()
+	}
+
+	return &kv.AppendEntriesResponse{
+		Term:    int32(s.state.GetCurrentTerm()),
+		Success: true,
 	}, nil
 }

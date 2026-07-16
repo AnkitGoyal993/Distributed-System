@@ -30,13 +30,17 @@ func NewManager(
 	}
 }
 
-func (m *Manager) PingAll() {
+func (m *Manager) BroadcastHeartbeat() {
 
 	for _, peer := range m.Peers {
 
 		address := fmt.Sprintf("%s:%d", peer.Host, peer.Port)
 
-		resp, err := rpc.Ping(address)
+		resp, err := rpc.AppendEntries(
+			address,
+			int32(m.State.GetCurrentTerm()),
+			m.SelfID,
+		)
 
 		if err != nil {
 
@@ -48,9 +52,10 @@ func (m *Manager) PingAll() {
 			continue
 		}
 
-		log.Printf("✅ %s -> %s",
-			resp.NodeId,
-			resp.Message,
+		log.Printf(
+			"✅ Heartbeat acknowledged by %s (success=%v)",
+			peer.ID,
+			resp.Success,
 		)
 	}
 }
@@ -68,7 +73,7 @@ func (m *Manager) StartHeartbeat() {
 
 		log.Println("Leader sending heartbeats...")
 
-		m.PingAll()
+		m.BroadcastHeartbeat()
 	}
 }
 
@@ -98,5 +103,54 @@ func (m *Manager) RequestVotes() {
 			peer.ID,
 			resp.VoteGranted,
 		)
+	}
+}
+
+func (m *Manager) StartElection() {
+
+	if m.State.GetRole() == raft.Leader {
+		return
+	}
+
+	if m.State.GetRole() == raft.Candidate {
+		return
+	}
+
+	m.State.SetRole(raft.Candidate)
+
+	term := m.State.IncrementTerm()
+
+	m.State.VoteFor(m.SelfID)
+
+	votes := 1
+
+	log.Printf("[%s] Starting election (term %d)", m.SelfID, term)
+
+	for _, peer := range m.Peers {
+
+		address := fmt.Sprintf("%s:%d", peer.Host, peer.Port)
+
+		resp, err := rpc.RequestVote(
+			address,
+			int32(term),
+			m.SelfID,
+		)
+
+		if err != nil {
+			continue
+		}
+
+		if resp.VoteGranted {
+			votes++
+		}
+	}
+
+	majority := (len(m.Peers)+1)/2 + 1
+
+	if votes >= majority {
+
+		m.State.SetRole(raft.Leader)
+
+		log.Printf("[%s] Won election (%d votes)", m.SelfID, votes)
 	}
 }

@@ -73,7 +73,7 @@ func main() {
 	log.Printf("Node %s listening on %s\n", cfg.ID, address)
 
 	go clusterManager.StartHeartbeat()
-	go clusterManager.State.StartElectionTimer()
+	go clusterManager.RunElectionLoop()
 	log.Printf("Role : %s\n", clusterManager.State.GetRole())
 
 	if err := grpcServer.Serve(lis); err != nil {

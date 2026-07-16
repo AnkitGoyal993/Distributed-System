@@ -19,11 +19,12 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	KVStore_Put_FullMethodName         = "/kv.KVStore/Put"
-	KVStore_Get_FullMethodName         = "/kv.KVStore/Get"
-	KVStore_Delete_FullMethodName      = "/kv.KVStore/Delete"
-	KVStore_Ping_FullMethodName        = "/kv.KVStore/Ping"
-	KVStore_RequestVote_FullMethodName = "/kv.KVStore/RequestVote"
+	KVStore_Put_FullMethodName           = "/kv.KVStore/Put"
+	KVStore_Get_FullMethodName           = "/kv.KVStore/Get"
+	KVStore_Delete_FullMethodName        = "/kv.KVStore/Delete"
+	KVStore_Ping_FullMethodName          = "/kv.KVStore/Ping"
+	KVStore_RequestVote_FullMethodName   = "/kv.KVStore/RequestVote"
+	KVStore_AppendEntries_FullMethodName = "/kv.KVStore/AppendEntries"
 )
 
 // KVStoreClient is the client API for KVStore service.
@@ -35,6 +36,7 @@ type KVStoreClient interface {
 	Delete(ctx context.Context, in *DeleteRequest, opts ...grpc.CallOption) (*DeleteResponse, error)
 	Ping(ctx context.Context, in *PingRequest, opts ...grpc.CallOption) (*PingResponse, error)
 	RequestVote(ctx context.Context, in *RequestVoteRequest, opts ...grpc.CallOption) (*RequestVoteResponse, error)
+	AppendEntries(ctx context.Context, in *AppendEntriesRequest, opts ...grpc.CallOption) (*AppendEntriesResponse, error)
 }
 
 type kVStoreClient struct {
@@ -95,6 +97,16 @@ func (c *kVStoreClient) RequestVote(ctx context.Context, in *RequestVoteRequest,
 	return out, nil
 }
 
+func (c *kVStoreClient) AppendEntries(ctx context.Context, in *AppendEntriesRequest, opts ...grpc.CallOption) (*AppendEntriesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppendEntriesResponse)
+	err := c.cc.Invoke(ctx, KVStore_AppendEntries_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // KVStoreServer is the server API for KVStore service.
 // All implementations must embed UnimplementedKVStoreServer
 // for forward compatibility.
@@ -104,6 +116,7 @@ type KVStoreServer interface {
 	Delete(context.Context, *DeleteRequest) (*DeleteResponse, error)
 	Ping(context.Context, *PingRequest) (*PingResponse, error)
 	RequestVote(context.Context, *RequestVoteRequest) (*RequestVoteResponse, error)
+	AppendEntries(context.Context, *AppendEntriesRequest) (*AppendEntriesResponse, error)
 	mustEmbedUnimplementedKVStoreServer()
 }
 
@@ -128,6 +141,9 @@ func (UnimplementedKVStoreServer) Ping(context.Context, *PingRequest) (*PingResp
 }
 func (UnimplementedKVStoreServer) RequestVote(context.Context, *RequestVoteRequest) (*RequestVoteResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RequestVote not implemented")
+}
+func (UnimplementedKVStoreServer) AppendEntries(context.Context, *AppendEntriesRequest) (*AppendEntriesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AppendEntries not implemented")
 }
 func (UnimplementedKVStoreServer) mustEmbedUnimplementedKVStoreServer() {}
 func (UnimplementedKVStoreServer) testEmbeddedByValue()                 {}
@@ -240,6 +256,24 @@ func _KVStore_RequestVote_Handler(srv interface{}, ctx context.Context, dec func
 	return interceptor(ctx, in, info, handler)
 }
 
+func _KVStore_AppendEntries_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AppendEntriesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(KVStoreServer).AppendEntries(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: KVStore_AppendEntries_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(KVStoreServer).AppendEntries(ctx, req.(*AppendEntriesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // KVStore_ServiceDesc is the grpc.ServiceDesc for KVStore service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -266,6 +300,10 @@ var KVStore_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RequestVote",
 			Handler:    _KVStore_RequestVote_Handler,
+		},
+		{
+			MethodName: "AppendEntries",
+			Handler:    _KVStore_AppendEntries_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
