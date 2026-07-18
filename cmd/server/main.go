@@ -55,6 +55,7 @@ func main() {
 		store,
 		cfg.ID,
 		clusterManager.State,
+		clusterManager,
 	)
 	// if cfg.ID == "node1" {
 	// 	clusterManager.State.SetRole(raft.Leader)

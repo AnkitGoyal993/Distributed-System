@@ -10,18 +10,17 @@ func (m *Manager) RunElectionLoop() {
 	timeout := raft.RandomElectionTimeout()
 
 	ticker := time.NewTicker(100 * time.Millisecond)
-
 	defer ticker.Stop()
 
 	for range ticker.C {
 
-		if m.State.ElectionTimedOut(timeout) {
-
-			timeout = raft.RandomElectionTimeout()
-
-			m.StartElection()
-
-			m.State.ResetHeartbeat()
+		if !m.State.ElectionTimedOut(timeout) {
+			continue
 		}
+
+		m.StartElection()
+
+		m.State.ResetHeartbeat()
+		timeout = raft.RandomElectionTimeout()
 	}
 }

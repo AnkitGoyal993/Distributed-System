@@ -29,22 +29,33 @@ func NewManager(
 		State:  raft.NewState(),
 	}
 }
-
 func (m *Manager) BroadcastHeartbeat() {
 
 	for _, peer := range m.Peers {
 
 		address := fmt.Sprintf("%s:%d", peer.Host, peer.Port)
 
+		prevIndex := m.State.LastLogIndex()
+		prevTerm := 0
+
+		if prevIndex >= 0 {
+			prevTerm = m.State.GetLog()[prevIndex].Term
+		}
+
 		resp, err := rpc.AppendEntries(
 			address,
 			int32(m.State.GetCurrentTerm()),
 			m.SelfID,
+			int32(prevIndex),
+			int32(prevTerm),
+			nil, // heartbeat
+			int32(m.State.GetCommitIndex()),
 		)
 
 		if err != nil {
 
-			log.Printf("❌ %s (%s) Offline",
+			log.Printf(
+				"❌ %s (%s) Offline",
 				peer.ID,
 				address,
 			)
@@ -59,7 +70,6 @@ func (m *Manager) BroadcastHeartbeat() {
 		)
 	}
 }
-
 func (m *Manager) StartHeartbeat() {
 
 	ticker := time.NewTicker(2 * time.Second)
@@ -76,10 +86,9 @@ func (m *Manager) StartHeartbeat() {
 		m.BroadcastHeartbeat()
 	}
 }
+func (m *Manager) RequestVotes() int {
 
-func (m *Manager) RequestVotes() {
-
-	log.Println("Requesting votes...")
+	votes := 1
 
 	for _, peer := range m.Peers {
 
@@ -87,32 +96,24 @@ func (m *Manager) RequestVotes() {
 
 		resp, err := rpc.RequestVote(
 			address,
-			1,
+			int32(m.State.GetCurrentTerm()),
 			m.SelfID,
 		)
 
 		if err != nil {
-
-			log.Printf("❌ %s unreachable", peer.ID)
-
 			continue
 		}
 
-		log.Printf(
-			"✅ %s voted: %v",
-			peer.ID,
-			resp.VoteGranted,
-		)
+		if resp.VoteGranted {
+			votes++
+		}
 	}
-}
 
+	return votes
+}
 func (m *Manager) StartElection() {
 
-	if m.State.GetRole() == raft.Leader {
-		return
-	}
-
-	if m.State.GetRole() == raft.Candidate {
+	if m.State.IsLeader() {
 		return
 	}
 
@@ -130,15 +131,23 @@ func (m *Manager) StartElection() {
 
 		address := fmt.Sprintf("%s:%d", peer.Host, peer.Port)
 
-		resp, err := rpc.RequestVote(
-			address,
-			int32(term),
-			m.SelfID,
-		)
+		resp, err := rpc.RequestVote(address, int32(term), m.SelfID)
 
 		if err != nil {
+			log.Printf("[%s] RequestVote to %s failed: %v",
+				m.SelfID,
+				peer.ID,
+				err,
+			)
 			continue
 		}
+
+		log.Printf("[%s] Response from %s -> granted=%v term=%d",
+			m.SelfID,
+			peer.ID,
+			resp.VoteGranted,
+			resp.Term,
+		)
 
 		if resp.VoteGranted {
 			votes++
@@ -150,7 +159,14 @@ func (m *Manager) StartElection() {
 	if votes >= majority {
 
 		m.State.SetRole(raft.Leader)
-
+		m.State.SetLeader(m.SelfID)
 		log.Printf("[%s] Won election (%d votes)", m.SelfID, votes)
+
+	} else {
+
+		log.Printf("[%s] Lost election (%d votes)", m.SelfID, votes)
+
+		m.State.SetRole(raft.Follower)
+		m.State.ResetHeartbeat()
 	}
 }

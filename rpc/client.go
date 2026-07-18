@@ -81,6 +81,10 @@ func AppendEntries(
 	address string,
 	term int32,
 	leaderID string,
+	prevLogIndex int32,
+	prevLogTerm int32,
+	entries []*kv.LogEntry,
+	leaderCommit int32,
 ) (*kv.AppendEntriesResponse, error) {
 
 	conn, err := grpc.NewClient(
@@ -105,8 +109,12 @@ func AppendEntries(
 	return client.AppendEntries(
 		ctx,
 		&kv.AppendEntriesRequest{
-			Term:     term,
-			LeaderId: leaderID,
+			Term:         term,
+			LeaderId:     leaderID,
+			PrevLogIndex: prevLogIndex,
+			PrevLogTerm:  prevLogTerm,
+			Entries:      entries,
+			LeaderCommit: leaderCommit,
 		},
 	)
 }
